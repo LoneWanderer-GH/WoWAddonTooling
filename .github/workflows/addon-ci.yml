@@ -13,7 +13,7 @@ jobs:
       targets: ${{ steps.targets.outputs.json }}
     steps:
       - name: Check out addon and tooling
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -33,7 +33,7 @@ jobs:
         game: ${{ fromJSON(needs.discover.outputs.targets) }}
     steps:
       - name: Check out addon and tooling
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -54,13 +54,13 @@ jobs:
         run: echo 'ARTIFACT_NAME=${{ matrix.game }}-${{ github.event.repository.name }}-'$(git -C ./zip show --no-patch --format="%H") >> $GITHUB_ENV
       
       - name: Store built zip
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name : ${{ env.ARTIFACT_NAME }}
           path: ./zip/
 
       # - name: Save package artifact
-      #   uses: actions/upload-artifact@v4
+      #   uses: actions/upload-artifact@v7
       #   with:
       #     name: ${{ github.event.repository.name }}-${{ matrix.game }}-${{ github.sha }}
       #     path: .release/*.zip

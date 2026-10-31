@@ -16,7 +16,7 @@ jobs:
       targets: ${{ steps.targets.outputs.json }}
     steps:
       - name: Check out addon and tooling
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
           fetch-depth: 0
@@ -47,7 +47,7 @@ jobs:
         game: ${{ fromJSON(needs.discover.outputs.targets) }}
     steps:
       - name: Check out addon and tooling
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
           fetch-depth: 0
