@@ -48,7 +48,16 @@ jobs:
       - name: Build package
         uses: BigWigsMods/packager@0f24d2169de3ceb3b79a981311b2ebab4c6160c7
         with:
-          args: -d -g ${{ matrix.game }}
+          args: -r ./zip -z -d -g ${{ matrix.game }}
+      
+      - name: Name artifact with git hash
+        run: echo 'ARTIFACT_NAME=Retail-${{ github.event.repository.name }}-'$(git -C ./zip show --no-patch --format="%H") >> $GITHUB_ENV
+      
+      - name: Store built zip
+        uses: actions/upload-artifact@v2
+        with:
+          name : ${{ env.ARTIFACT_NAME }}
+          path: ./zip/
 
       - name: Save package artifact
         uses: actions/upload-artifact@v4
@@ -57,3 +66,5 @@ jobs:
           path: .release/*.zip
           if-no-files-found: error
           retention-days: 14
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
