@@ -51,7 +51,7 @@ jobs:
           args: -r ./zip -z -d -g ${{ matrix.game }}
       
       - name: Name artifact with git hash
-        run: echo 'ARTIFACT_NAME=Retail-${{ github.event.repository.name }}-'$(git -C ./zip show --no-patch --format="%H") >> $GITHUB_ENV
+        run: echo 'ARTIFACT_NAME=${{ matrix.game }}-${{ github.event.repository.name }}-'$(git -C ./zip show --no-patch --format="%H") >> $GITHUB_ENV
       
       - name: Store built zip
         uses: actions/upload-artifact@v4
