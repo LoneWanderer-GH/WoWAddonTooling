@@ -30,7 +30,8 @@ map_client_dir() {
     case "$flavor" in
         retail)  printf '_retail_\n' ;;
         classic) printf '_classic_era_\n' ;;
-        bcc)     printf '_classic_\n' ;;
+        bcc)     printf '_anniversary_\n' ;;
+        forever)     printf '_forever_\n' ;;
         wrath|cata|mists) printf '_classic_\n' ;;
         *)
             printf 'Unsupported game target "%s"\n' "$flavor" >&2

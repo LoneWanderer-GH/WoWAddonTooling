@@ -19,7 +19,7 @@ target_line="${target_line//,/ }"
 targets=()
 for target in $target_line; do
     case "$target" in
-        retail|classic|bcc|wrath|cata|mists)
+        retail|classic|bcc|mists|forever) # wrath|cata
             targets+=("$target")
             ;;
         *)
