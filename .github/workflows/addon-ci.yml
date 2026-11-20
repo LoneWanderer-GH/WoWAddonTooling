@@ -24,6 +24,25 @@ jobs:
           json="$(./addon-tooling/scripts/get-game-targets.sh "$(find . -maxdepth 1 -type f -name '*.toc' -print -quit)" | jq -R -s -c 'split("\n") | map(select(length > 0))')"
           echo "json=${json}" >> "$GITHUB_OUTPUT"
 
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out addon and tooling
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      # Addons opt in by shipping tests/**/*.lua.test; without them the job is a no-op.
+      - name: Install Lua 5.1
+        if: hashFiles('tests/**/*.lua.test') != ''
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends lua5.1
+
+      - name: Run Lua regression scripts
+        if: hashFiles('tests/**/*.lua.test') != ''
+        run: ./addon-tooling/scripts/run-lua-tests.sh
+
   package:
     needs: discover
     runs-on: ubuntu-latest
