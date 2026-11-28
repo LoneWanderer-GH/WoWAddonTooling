@@ -1,0 +1,89 @@
+name: Addon CI
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.targets.outputs.json }}
+    steps:
+      - name: Check out addon and tooling
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Read target list
+        id: targets
+        shell: bash
+        run: |
+          json="$(./addon-tooling/scripts/get-game-targets.sh "$(find . -maxdepth 1 -type f -name '*.toc' -print -quit)" | jq -R -s -c 'split("\n") | map(select(length > 0))')"
+          echo "json=${json}" >> "$GITHUB_OUTPUT"
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out addon and tooling
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      # Addons opt in by shipping tests/**/*.lua.test; without them the job is a no-op.
+      - name: Install Lua 5.1
+        if: hashFiles('tests/**/*.lua.test') != ''
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends lua5.1
+
+      - name: Run Lua regression scripts
+        if: hashFiles('tests/**/*.lua.test') != ''
+        run: ./addon-tooling/scripts/run-lua-tests.sh
+
+  package:
+    needs: discover
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        game: ${{ fromJSON(needs.discover.outputs.targets) }}
+    steps:
+      - name: Check out addon and tooling
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install wowlua
+        run: |
+          curl -fsSL https://github.com/DomenikIrrgang/wowlua/releases/latest/download/install.sh | WOWLUA_VERSION=v0.13.6 sh
+          echo "$HOME/.wowlua/bin" >> "$GITHUB_PATH"
+
+      - name: Validate Lua syntax
+        run: ./addon-tooling/scripts/check-lua.sh
+
+      - name: Build package
+        uses: BigWigsMods/packager@0f24d2169de3ceb3b79a981311b2ebab4c6160c7
+        with:
+          args: -r ./zip -z -d -g ${{ matrix.game }}
+      
+      - name: Name artifact with git hash
+        run: echo 'ARTIFACT_NAME=${{ matrix.game }}-${{ github.event.repository.name }}-'$(git -C ./zip show --no-patch --format="%H") >> $GITHUB_ENV
+      
+      - name: Store built zip
+        uses: actions/upload-artifact@v7
+        with:
+          name : ${{ env.ARTIFACT_NAME }}
+          path: ./zip/
+
+      # - name: Save package artifact
+      #   uses: actions/upload-artifact@v7
+      #   with:
+      #     name: ${{ github.event.repository.name }}-${{ matrix.game }}-${{ github.sha }}
+      #     path: .release/*.zip
+      #     if-no-files-found: error
+      #     retention-days: 14
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
