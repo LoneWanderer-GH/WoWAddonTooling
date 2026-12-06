@@ -1,0 +1,60 @@
+name: WoWLua CI
+
+# For addons managed by wowlua (a wowlua.json at the repository root, TOCs generated into dist/).
+# Addons with a hand-written root TOC and a .pkgmeta keep using addon-ci.yml.
+
+on:
+  workflow_call:
+    inputs:
+      wowlua-version:
+        description: wowlua release tag to install
+        type: string
+        default: v0.13.8
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # No submodules: wowlua fetches the dependencies declared in wowlua.json, and the
+      # addon-tooling submodule is not part of what gets built.
+      - name: Check out addon
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install wowlua
+        run: |
+          curl -fsSL "https://github.com/DomenikIrrgang/wowlua/releases/download/${WOWLUA_VERSION}/install.sh" | sh
+          echo "$HOME/.wowlua/bin" >> "$GITHUB_PATH"
+        env:
+          WOWLUA_VERSION: ${{ inputs.wowlua-version }}
+
+      - name: Cache wowlua dependencies
+        uses: actions/cache@v6
+        with:
+          path: ~/.wowlua/cache
+          key: wowlua-${{ inputs.wowlua-version }}-${{ hashFiles('wowlua.lock') }}
+
+      - name: Check sources
+        run: wowlua check --locked --message-format github
+
+      # A workspace member's tests load the dev build of the addons it depends on (test.addons
+      # points into dist/dev), which a fresh checkout does not have.
+      - name: Build dev output
+        run: wowlua build --locked
+
+      - name: Run tests
+        run: wowlua test --locked --message-format github
+
+      - name: Build packages
+        run: wowlua package --locked
+
+      - name: Store built zips
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ github.event.repository.name }}-${{ github.sha }}
+          path: dist/packages/
+          if-no-files-found: error

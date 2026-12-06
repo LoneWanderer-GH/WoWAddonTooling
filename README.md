@@ -16,7 +16,7 @@ Add this repository as a submodule:
 
 ```bash
 git submodule add https://github.com/LoneWanderer-GH/WoWAddonTooling.git addon-tooling
-git -C addon-tooling checkout v1.1.0
+git -C addon-tooling checkout v1.2.0
 git add .gitmodules addon-tooling
 ```
 
@@ -46,7 +46,7 @@ permissions:
 
 jobs:
   package:
-    uses: LoneWanderer-GH/WoWAddonTooling/.github/workflows/addon-ci.yml@v1.1.0
+    uses: LoneWanderer-GH/WoWAddonTooling/.github/workflows/addon-ci.yml@v1.2.0
 ```
 
 ```yaml
@@ -61,7 +61,7 @@ permissions:
 
 jobs:
   publish:
-    uses: LoneWanderer-GH/WoWAddonTooling/.github/workflows/addon-release.yml@v1.1.0
+    uses: LoneWanderer-GH/WoWAddonTooling/.github/workflows/addon-release.yml@v1.2.0
     secrets: inherit
 ```
 
@@ -71,6 +71,72 @@ to the current packager variable `CF_API_TOKEN`. The publishing workflow
 requires this secret; the pull-request build never receives publishing
 credentials. Discord announcements are intentionally left out of the shared
 workflow because their destinations and secret availability vary by project.
+
+## WoWLua projects
+
+Addons managed by [wowlua](https://github.com/DomenikIrrgang/wowlua) (a `wowlua.json` at the repository root, TOCs
+generated into `dist/`, no hand-written root TOC or `.pkgmeta`) use two other reusable workflows. They are opt-in: the
+`addon-*` workflows above are unchanged, and an addon switches only by changing its caller workflows.
+
+| Addon has | CI | Release |
+| --- | --- | --- |
+| root `*.toc` + `.pkgmeta` | `addon-ci.yml` | `addon-release.yml` |
+| `wowlua.json` | `wowlua-ci.yml` | `wowlua-release.yml` |
+
+```yaml
+name: WoWLua CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: LoneWanderer-GH/WoWAddonTooling/.github/workflows/wowlua-ci.yml@v1.2.0
+```
+
+```yaml
+name: WoWLua Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    uses: LoneWanderer-GH/WoWAddonTooling/.github/workflows/wowlua-release.yml@v1.2.0
+    with:
+      dry-run: ${{ github.event_name == 'workflow_dispatch' }}
+    secrets: inherit
+```
+
+`wowlua-ci.yml` installs the pinned wowlua, then runs `wowlua check`, `wowlua build`, `wowlua test` and
+`wowlua package` (all `--locked`, so `wowlua.lock` must be committed and current) and uploads `dist/packages/` as an
+artifact. The build step is there because a workspace member's tests load the dev build of the addons they depend on
+(`test.addons` points into `dist/dev`), which a fresh checkout does not have. The flavors come from `wowlua.json`, not
+from `X-WoWAddonTooling-Targets`, and the `addon-tooling` submodule is not checked out.
+
+`wowlua-release.yml` runs `wowlua publish --locked`, which builds, tests, packages and uploads to the sites declared
+under `publish.targets` in `wowlua.json`. A failing test stops the release. `CF_API_KEY` is required and is passed
+to wowlua as `CF_API_TOKEN`, like the packager workflow. Both workflows take a `wowlua-version` input (a wowlua release
+tag, default `v0.13.8`); the release workflow also takes `dry-run`, which builds, tests and packages but uploads nothing
+(the caller above uses it for manual runs).
+
+Before the first release of a wowlua addon:
+
+- Declare the targets, for example `"publish": { "targets": { "curseforge": { "type": "curseforge", "project-id": <id> } } }`.
+  **Without any target `wowlua publish` succeeds and uploads nothing**, so the release job is green and empty.
+- Tag the release `v<package.version>` (for example `v0.1.0` for `"version": "0.1.0"`). A tag that does not match the
+  version stops the build, and a build that is not on a tag is an alpha.
+- Keep `dist/` in `.gitignore`.
 
 ## Lua regression scripts
 

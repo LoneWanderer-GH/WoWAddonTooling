@@ -1,0 +1,50 @@
+name: WoWLua Release
+
+# For addons managed by wowlua (a wowlua.json at the repository root, TOCs generated into dist/).
+# Addons with a hand-written root TOC and a .pkgmeta keep using addon-release.yml.
+
+on:
+  workflow_call:
+    inputs:
+      wowlua-version:
+        description: wowlua release tag to install
+        type: string
+        default: v0.13.8
+      dry-run:
+        description: Build, test and package, but upload nothing
+        type: boolean
+        default: false
+    secrets:
+      CF_API_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      # The full history and the tags give wowlua the release version and the changelog.
+      - name: Check out addon
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install wowlua
+        run: |
+          curl -fsSL "https://github.com/DomenikIrrgang/wowlua/releases/download/${WOWLUA_VERSION}/install.sh" | sh
+          echo "$HOME/.wowlua/bin" >> "$GITHUB_PATH"
+        env:
+          WOWLUA_VERSION: ${{ inputs.wowlua-version }}
+
+      # A workspace member's tests load the dev build of the addons it depends on (test.addons
+      # points into dist/dev), which a fresh checkout does not have.
+      - name: Build dev output
+        run: wowlua build --locked
+
+      # Builds and tests every target, then uploads; a failing test stops the release.
+      - name: Publish
+        run: wowlua publish --locked ${{ inputs.dry-run && '--dry-run' || '' }}
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_KEY }}
